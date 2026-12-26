@@ -2,7 +2,7 @@
 // For config options, see the README at: https://github.com/devcontainers/templates/tree/main/src/ruby
 {
   "name": "mizkiyi_mcp",
-  "dockerComposeFile": "compose.yaml",
+  "dockerComposeFile": "../compose.yaml",
   "service": "rails-app",
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
 

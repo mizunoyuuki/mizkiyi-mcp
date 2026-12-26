@@ -30,6 +30,18 @@
 
 /public/assets
 
+# Ignore assets built by tailwindcss-rails.
+/app/assets/builds/*
+!/app/assets/builds/.keep
+
 # Ignore key files for decrypting credentials and more.
 /config/*.key
+
+# 本番 DB のパスワード（.kamal/secrets から読み込む）
+/.kamal/database_password
+
+# Terraform の状態ファイル（プロバイダのロックファイル .terraform.lock.hcl はコミットする）
+/terraform/.terraform/
+/terraform/*.tfstate
+/terraform/*.tfstate.*
 

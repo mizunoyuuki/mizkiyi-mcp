@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# 求人検索の MCP サーバーを stdio で動かす。MCP クライアントが子プロセスとして起動して使う。
+
+# 標準出力は JSON-RPC 専用にする。本来の標準出力を取っておき、ほかの出力（本番環境のログなど）は標準エラーへ回す
+protocol_output = $stdout.dup
+$stdout.reopen($stderr)
+
+require_relative "../config/environment"
+
+$stdout = protocol_output
+MCP::Server::Transports::StdioTransport.new(JobSearchMcp.build_server).open

@@ -1,0 +1,63 @@
+# Kamal のデプロイ設定。デプロイ先は terraform/ で作る Lightsail のインスタンス 1 台。
+#
+# サーバーの IP は Terraform の出力から読む（環境変数 KAMAL_SERVER_IP があればそちらを使う）
+<% server_ip = ENV.fetch("KAMAL_SERVER_IP") { `terraform -chdir=terraform output -raw public_ip 2>/dev/null` }.strip %>
+<% raise "サーバーの IP が分かりません。先に terraform -chdir=terraform apply を実行してください" unless server_ip.match?(/\A\d{1,3}(\.\d{1,3}){3}\z/) %>
+
+service: mizkiyi_mcp
+image: mizkiyi_mcp
+
+servers:
+  web:
+    - <%= server_ip %>
+
+# https://mcp.mizkiyi.com で公開する（DNS の A レコードは terraform/ で作る）。
+# 証明書は kamal-proxy が Let's Encrypt から自動で取り、HTTP へのアクセスは HTTPS へ転送する
+proxy:
+  ssl: true
+  host: mcp.mizkiyi.com
+
+# Docker Hub などは使わない。手元に立てたレジストリから SSH 経由でサーバーへイメージを渡す
+registry:
+  server: localhost:5555
+
+# Lightsail は x86_64 なので、Apple シリコンの Mac でも amd64 でビルドする。
+# context: . で、未コミットの変更も含めた手元のファイルからビルドする（省略すると git の HEAD からビルドする）
+builder:
+  arch: amd64
+  context: .
+
+# Lightsail の Ubuntu には ubuntu ユーザーで入る（Docker は kamal setup がインストールする）
+ssh:
+  user: ubuntu
+  keys: [ "~/.ssh/mizkiyi_mcp_lightsail" ]
+  keys_only: true
+
+env:
+  clear:
+    DB_HOST: mizkiyi_mcp-db
+    # MCP サーバーが受け付ける Host（DNS リバインディング対策）
+    MCP_ALLOWED_HOSTS: mcp.mizkiyi.com
+  secret:
+    - RAILS_MASTER_KEY
+    - MIZKIYI_MCP_DATABASE_PASSWORD
+
+aliases:
+  console: app exec --interactive --reuse "bin/rails console"
+  logs: app logs -f
+  # サンプル求人（約 6,900 件・すべて架空）を入れ直す。既存の求人はすべて消える。
+  # 環境変数は env コマンドで渡す（-e KEY:VALUE だと、後ろの "db:seed" のコロンまで環境変数として読まれてしまう）
+  seed-sample: app exec --reuse "env SAMPLE_JOB_OFFERS=1 bin/rails db:seed"
+
+accessories:
+  db:
+    image: postgres:16
+    host: <%= server_ip %>
+    env:
+      clear:
+        POSTGRES_USER: mizkiyi_mcp
+        POSTGRES_DB: mizkiyi_mcp_production
+      secret:
+        - POSTGRES_PASSWORD
+    volumes:
+      - mizkiyi_mcp_postgres:/var/lib/postgresql/data

@@ -43,6 +43,9 @@
 /config/deploy*.yml
 /.kamal
 
+# Ignore Terraform files.
+/terraform
+
 # Ignore development files
 /.devcontainer
 
